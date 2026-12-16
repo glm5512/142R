@@ -400,6 +400,9 @@
         // ============ LEMBAR KERJA HARIAN ============
         // Setiap hari normalnya 14 nomor. Bila lebih, baris tambahan muncul otomatis.
         const SLOTS_PER_DAY = 14;
+        // Pengisian susulan: nomor boleh diisi untuk tanggal BACKFILL_FROM sampai hari ini
+        const BACKFILL_FROM = '2026-12-14';
+        function canEnterOn(iso) { return iso >= BACKFILL_FROM && iso <= getTodayISO(); }
         let viewDate = getTodayISO();   // tanggal lembar kerja yang sedang ditampilkan
         let followToday = true;         // true = otomatis pindah ke hari baru saat lewat tengah malam
 
@@ -817,15 +820,15 @@
         // Render lembar kerja 1 hari: nomor 1-14 (lebih bila perlu), polos tanpa pengelompokan
         function renderTable() {
             const tbody = document.getElementById('wartaTableBody');
-            const isToday = viewDate === getTodayISO();
+            const canAdd = canEnterOn(viewDate);
             const rows = getDayRows();
 
-            // Minimal 14 baris; bila sudah terisi semua (hari ini) muncul 1 baris input tambahan
-            const lastSlot = Math.max(SLOTS_PER_DAY, rows.length + (isToday ? 1 : 0));
+            // Minimal 14 baris; bila sudah terisi semua (dan tanggal boleh diisi) muncul 1 baris input tambahan
+            const lastSlot = Math.max(SLOTS_PER_DAY, rows.length + (canAdd ? 1 : 0));
             let html = '';
             for (let n = 1; n <= lastSlot; n++) {
                 if (n <= rows.length) html += buildExistingRowHTML(rows[n - 1], n);
-                else if (isToday && n === rows.length + 1) html += buildNewRowHTML(n);
+                else if (canAdd && n === rows.length + 1) html += buildNewRowHTML(n);
                 else html += buildPlaceholderRowHTML(n);
             }
             tbody.innerHTML = html;
@@ -888,7 +891,7 @@
 
         // Fokus ke baris input berikutnya (tombol "Isi Baris Berikutnya")
         function focusNewRow() {
-            if (viewDate !== getTodayISO()) goToday();
+            if (!canEnterOn(viewDate)) goToday();
             const row = document.getElementById('newRow');
             if (row) {
                 if (row.scrollIntoView) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -914,10 +917,13 @@
             const today = getTodayISO();
             const isToday = viewDate === today;
             document.getElementById('dayPicker').value = viewDate;
-            document.getElementById('dayTitle').textContent = formatLongDate(viewDate) + (isToday ? ' (HARI INI)' : '');
+            document.getElementById('dayTitle').textContent = formatLongDate(viewDate) + (isToday ? ' (HARI INI)' : (canEnterOn(viewDate) ? ' (ISI SUSULAN)' : ''));
+            const backfill = !isToday && canEnterOn(viewDate);
             document.getElementById('dayHint').textContent = isToday
                 ? 'Nomor baru otomatis masuk ke tanggal hari ini'
-                : 'Tanggal lain: data bisa dilihat/diubah, penambahan nomor hanya di hari ini';
+                : (backfill
+                    ? 'Isi susulan: nomor yang Anda isi akan masuk ke tanggal ini'
+                    : `Hanya lihat/ubah. Pengisian nomor dibuka mulai ${formatDateDisplay(BACKFILL_FROM)} sampai hari ini`);
             document.getElementById('todayBtn').classList.toggle('hidden', isToday);
         }
 
@@ -989,8 +995,10 @@
                 return;
             }
 
-            // Tanggal tidak dikirim: ditentukan otomatis oleh server (tanggal real-time)
+            // Hari ini: tanggal ditentukan otomatis oleh server (real-time).
+            // Tanggal lain (isi susulan): kirim tanggal lembar kerja yang sedang dibuka.
             const payload = {
+                ...(viewDate !== getTodayISO() ? { tanggal: viewDate } : {}),
                 mulaiJam: currentData.mulaiJam || '',
                 diisyaratkanKe: currentData.diisyaratkanKe || '',
                 disambutDari: currentData.disambutDari || '',
