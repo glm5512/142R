@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BUKU NOMOR WARTA - Sistem Pencatatan Telegram Dinas</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primaryBlue: '#2B7FC9',
+                        lightBlue: '#56AAEF',
+                        secondaryBlue: '#2F87CB',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom scrollbar untuk tabel horizontal agar terlihat modern */
+        .table-container::-webkit-scrollbar {
+            height: 8px;
+            width: 8px;
+        }
+        .table-container::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 8px;
+        }
+        .table-container::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 8px;
+        }
+        .table-container::-webkit-scrollbar-thumb:hover {
+            background: #56AAEF;
+        }
+
+        /* Styling input inline di dalam sel tabel agar menyatu rapi */
+        .cell-input {
+            width: 100%;
+            background-color: transparent;
+            border: 1px solid transparent;
+            border-radius: 0.375rem;
+            padding: 0.25rem 0.35rem;
+            font-size: 0.75rem;
+            line-height: 1.25;
+            color: #1e293b;
+            transition: all 0.15s ease;
+        }
+        .cell-input:hover {
+            background-color: rgba(255, 255, 255, 0.85);
+            border-color: #cbd5e1;
+        }
+        .cell-input:focus {
+            outline: none;
+            background-color: #ffffff;
+            border-color: #2B7FC9;
+            box-shadow: 0 0 0 2px rgba(86, 170, 239, 0.35);
+        }
+        .new-row .cell-input {
+            background-color: #ffffff;
+            border-color: #cbd5e1;
+        }
+        .new-row .cell-input:focus {
+            border-color: #2B7FC9;
+            box-shadow: 0 0 0 2px rgba(86, 170, 239, 0.4);
+        }
+        .cell-input.input-error {
+            border-color: #ef4444 !important;
+            background-color: #fef2f2 !important;
+            box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25) !important;
+        }
+
+        /* Semua input teks tampil & tersimpan HURUF BESAR */
+        .cell-input[type="text"] { text-transform: uppercase; }
+        .cell-input::placeholder { text-transform: none; }
+        /* Kolom tanggal otomatis (read-only) */
+        .cell-input[readonly] {
+            background-color: #f1f5f9;
+            color: #475569;
+            cursor: default;
+        }
+        .cell-input[readonly]:hover { background-color: #f1f5f9; border-color: transparent; }
+
+        /* Pengaturan khusus saat mencetak dokumen (Print Mode) */
+        @media print {
+            @page {
+                size: landscape;
+                margin: 10mm;
+            }
+            body {
+                background-color: white !important;
+                color: black !important;
+                font-size: 10pt;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .print-container {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+            }
+            .table-container {
+                overflow: visible !important;
+            }
+            table {
+                width: 100% !important;
+                table-layout: fixed !important;
+                border-collapse: collapse !important;
+                font-size: 8.5pt !important;
+            }
+            th, td {
+                border: 1px solid #334155 !important;
+                padding: 4px 6px !important;
+                color: black !important;
+                word-wrap: break-word !important;
+                white-space: normal !important;
+            }
+            th {
+                background-color: #e2e8f0 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .cell-input {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Top Navbar (Primary Blue: #2B7FC9) -->
+    <header class="bg-[#2B7FC9] text-white shadow-md sticky top-0 z-30 no-print">
+        <div class="w-full max-w-[1600px] mx-auto px-3 sm:px-4 lg:px-6 h-16 flex items-center justify-between">
+            <!-- Brand / Logo -->
+            <div class="flex items-center space-x-3">
+                <div class="bg-white/15 p-2 rounded-xl backdrop-blur-sm border border-white/20">
+                    <i data-lucide="book-open-check" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-wide leading-tight">BUKU NOMOR WARTA</h1>
+                    <p class="text-xs text-blue-100 hidden sm:block">Logbook Administrasi &amp; Lalu Lintas Telegram Dinas</p>
+                </div>
+            </div>
+
+            <!-- Live Clock & Date Badge -->
+            <div class="flex items-center space-x-3 bg-[#2F87CB] px-3.5 py-1.5 rounded-xl border border-[#56AAEF]/40 shadow-inner">
+                <i data-lucide="clock" class="w-4 h-4 text-[#56AAEF] animate-pulse"></i>
+                <div class="text-right">
+                    <div id="liveTime" class="text-sm font-semibold tracking-wider font-mono">00:00:00 WIB</div>
+                    <div id="liveDate" class="text-[11px] text-blue-100 hidden md:block">Memuat tanggal...</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Kop Surat Khusus Mode Cetak (Tersembunyi di Layar Normal) -->
+    <div class="hidden print-only mb-6 border-b-2 border-slate-800 pb-4">
+        <div class="flex justify-between items-end">
+            <div>
+                <h1 class="text-2xl font-bold uppercase tracking-wider text-slate-900">BUKU NOMOR WARTA</h1>
+                <p class="text-sm text-slate-600 mt-1">Catatan Resmi Pengiriman &amp; Penerimaan Warta / Telegram Dinas</p>
+            </div>
+            <div class="text-right text-xs text-slate-600">
+                <p>Dicetak pada: <span id="printTimestamp" class="font-semibold"></span></p>
+                <p>Filter Tanggal: <span id="printFilterInfo" class="font-semibold">Semua Tanggal</span></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="flex-grow w-full max-w-[1600px] mx-auto px-3 sm:px-4 lg:px-6 py-5 space-y-5 print-container">
+
+        <!-- Kartu Statistik Ringkas -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 gap-4 no-print">
+            <!-- Card 1: Primary Blue -->
+            <div class="bg-[#2B7FC9] text-white rounded-2xl p-5 shadow-sm border border-blue-400/20 relative overflow-hidden transition-transform hover:-translate-y-0.5">
+                <div class="flex justify-between items-start relative z-10">
+                    <div>
+                        <p class="text-xs font-medium uppercase tracking-wider text-blue-100">Total Warta Tercatat</p>
+                        <h2 id="statTotal" class="text-3xl font-bold mt-1">0</h2>
+                        <p class="text-xs text-blue-100 mt-2 flex items-center gap-1">
+                            <span class="inline-block w-2 h-2 rounded-full bg-[#56AAEF]"></span>
+                            Seluruh arsip buku warta
+                        </p>
+                    </div>
+                    <div class="p-3 bg-white/15 rounded-xl">
+                        <i data-lucide="layers" class="w-6 h-6 text-white"></i>
+                    </div>
+                </div>
+                <div class="absolute -right-4 -bottom-4 w-24 h-24 rounded-full bg-[#56AAEF]/20 pointer-events-none"></div>
+            </div>
+
+            <!-- Card 4: Panel Informasi / Petugas Aktif -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex justify-between items-start transition-transform hover:-translate-y-0.5">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Pencatatan Terakhir</p>
+                    <h2 id="statLastNumber" class="text-xl font-bold text-slate-800 mt-1.5 truncate max-w-[170px]">-</h2>
+                    <p id="statLastOfficer" class="text-xs text-slate-500 mt-2 truncate max-w-[180px]">Oleh: -</p>
+                </div>
+                <div class="p-3 bg-[#56AAEF]/15 rounded-xl">
+                    <i data-lucide="file-badge" class="w-6 h-6 text-[#56AAEF]"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- Toolbar Kontrol: Pencarian, Filter Tanggal, dan Tombol Aksi -->
+        <section class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 no-print">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                
+                <!-- Kiri: Search Bar & Filter Tanggal -->
+                <div class="flex flex-col sm:flex-row gap-3 flex-grow max-w-2xl">
+                    <!-- Search Input -->
+                    <div class="relative flex-grow">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                            <i data-lucide="search" class="w-4 h-4 text-[#56AAEF]"></i>
+                        </div>
+                        <input 
+                            type="text" 
+                            id="searchInput" 
+                            placeholder="Cari nomor warta, asal, tujuan, petugas, keterangan..." 
+                            class="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#56AAEF] focus:border-[#2B7FC9] focus:bg-white transition-all"
+                        >
+                    </div>
+
+                    <!-- Date Filter -->
+                    <div class="flex items-center gap-2">
+                        <div class="relative flex-grow sm:flex-grow-0">
+                            <input 
+                                type="date" 
+                                id="dateFilter" 
+                                title="Filter berdasarkan tanggal"
+                                class="w-full sm:w-auto px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#56AAEF] focus:border-[#2B7FC9] focus:bg-white transition-all"
+                            >
+                        </div>
+                        <button 
+                            id="resetFilterBtn" 
+                            type="button"
+                            title="Reset Filter"
+                            class="hidden p-2.5 text-slate-500 hover:text-[#2B7FC9] bg-slate-100 hover:bg-blue-50 rounded-xl transition-colors"
+                        >
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Kanan: Tombol Ekspor, Cetak & Tambah Data -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button 
+                        onclick="exportToCSV()" 
+                        type="button"
+                        class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:border-[#56AAEF] hover:text-[#2B7FC9] hover:bg-blue-50/50 rounded-xl transition-all shadow-2xs"
+                    >
+                        <i data-lucide="download" class="w-4 h-4 text-[#2F87CB]"></i>
+                        <span>Ekspor CSV</span>
+                    </button>
+
+                    <button 
+                        onclick="printTable()" 
+                        type="button"
+                        class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:border-[#56AAEF] hover:text-[#2B7FC9] hover:bg-blue-50/50 rounded-xl transition-all shadow-2xs"
+                    >
+                        <i data-lucide="printer" class="w-4 h-4 text-[#2F87CB]"></i>
+                        <span>Cetak</span>
+                    </button>
+
+                    <button 
+                        onclick="focusNewRow()" 
+                        type="button"
+                        class="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#2B7FC9] hover:bg-[#246eb0] active:bg-[#1e5c94] rounded-xl shadow-sm hover:shadow transition-all cursor-pointer"
+                    >
+                        <i data-lucide="plus-circle" class="w-4 h-4 text-white"></i>
+                        <span>+ Tambah Baris</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tabel Utama Buku Nomor Warta (10 Kolom Horizontal) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden print-container">
+            <!-- Header Info Bar di Atas Tabel -->
+            <div class="px-4 py-3 bg-slate-50/80 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2 no-print">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#2B7FC9]"></span>
+                    <h3 class="text-sm font-semibold text-slate-700">Daftar Pencatatan Nomor Warta (Klik langsung di sel untuk mengisi/mengubah)</h3>
+                    <span id="filteredBadge" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#56AAEF]/15 text-[#2B7FC9]">
+                        0 Data
+                    </span>
+                    <span id="syncStatus" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500">Memuat data...</span>
+                </div>
+                <div class="flex items-center gap-3 text-xs text-slate-500">
+                    <span><span class="text-amber-300 bg-[#2B7FC9] px-1.5 py-0.5 rounded font-bold">*</span> Wajib diisi: <strong>Nomor, Macam, Kolase Jam</strong></span>
+                    <span class="flex items-center gap-1 lg:hidden text-slate-400">
+                        <i data-lucide="move-horizontal" class="w-3.5 h-3.5 text-[#56AAEF]"></i>
+                        <span>Geser</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Wrapper Scroll Horizontal (Hanya aktif di layar kecil, di desktop 1024px+ tampil 100% penuh) -->
+            <div class="table-container overflow-x-auto lg:overflow-x-visible">
+                <table class="w-full text-left border-collapse min-w-[980px] lg:min-w-0 lg:table-fixed text-xs">
+                    <thead>
+                        <tr class="bg-[#2B7FC9] text-white text-[11px] uppercase tracking-tight font-semibold leading-tight">
+                            <th class="w-[8.5%] py-2.5 px-1.5 border-r border-white/15 whitespace-normal break-words align-middle">1. Tanggal <span class="normal-case font-normal text-[10px] text-blue-100">(otomatis)</span></th>
+                            <th class="w-[7.5%] py-2.5 px-1.5 border-r border-white/15 whitespace-normal break-words align-middle">2. Mulai Memanggil Jam</th>
+                            <th class="w-[10%] py-2.5 px-1.5 border-r border-white/15 whitespace-normal break-words align-middle">3. Diisyaratkan Ke</th>
+                            <th class="w-[10%] py-2.5 px-1.5 border-r border-white/15 whitespace-normal break-words align-middle">4. Disambut Dari</th>
+                            <th class="w-[10.5%] py-2.5 px-1.5 border-r border-white/15 whitespace-normal break-words align-middle">5. Telegram Asal Dari</th>
+                            <th class="w-[8.5%] py-2.5 px-1.5 border-r border-white/15 whitespace-normal break-words align-middle bg-[#246eb0]">
+                                6. Nomor <span class="text-amber-300 font-bold" title="Wajib diisi">*</span>
+                            </th>
+                            <th class="w-[8%] py-2.5 px-1.5 border-r border-white/15 whitespace-normal break-words align-middle bg-[#246eb0]">
+                                7. Macam <span class="text-amber-300 font-bold" title="Wajib diisi">*</span>
+                            </th>
+                            <th class="w-[7.5%] py-2.5 px-1.5 border-r border-white/15 whitespace-normal break-words align-middle bg-[#246eb0]">
+                                8. Kolase Jam <span class="text-amber-300 font-bold" title="Wajib diisi">*</span>
+                            </th>
+                            <th class="w-[9%] py-2.5 px-1.5 border-r border-white/15 whitespace-normal break-words align-middle">9. Oleh</th>
+                            <th class="w-[13.5%] py-2.5 px-1.5 whitespace-normal break-words align-middle">10. Keterangan</th>
+                            <th class="w-[7%] py-2.5 px-1.5 text-center border-l border-white/15 whitespace-normal align-middle no-print">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="wartaTableBody" class="divide-y divide-slate-200/80 text-xs text-slate-700">
+                        <!-- Baris input baru + baris data dirender secara dinamis via JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Empty State jika pencarian/data kosong -->
+            <div id="emptyState" class="hidden py-10 px-4 text-center no-print">
+                <div class="mx-auto w-12 h-12 rounded-2xl bg-[#56AAEF]/15 flex items-center justify-center mb-2.5">
+                    <i data-lucide="inbox" class="w-6 h-6 text-[#2B7FC9]"></i>
+                </div>
+                <h4 class="text-sm font-semibold text-slate-800">Tidak ada data arsip yang cocok</h4>
+                <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+                    Anda tetap dapat langsung mengisi baris baru pada kolom biru di atas tabel, lalu klik tombol <strong>Save</strong>.
+                </p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200/80 py-4 mt-8 no-print">
+        <div class="w-full max-w-[1600px] mx-auto px-3 sm:px-4 lg:px-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+            <p>&copy; <span id="footerYear">2026</span> <strong class="text-[#2B7FC9]">BUKU NOMOR WARTA</strong>. Data tersimpan di <span id="footerStorage">Google Sheets</span>.</p>
+            <button onclick="refreshData()" class="text-slate-400 hover:text-[#2B7FC9] underline transition-colors">
+                Muat Ulang Data
+            </button>
+        </div>
+    </footer>
+
+    <!-- Modal Konfirmasi Hapus (Pengganti confirm() bawaan browser) -->
+    <div id="deleteModal" class="fixed inset-0 z-50 hidden overflow-y-auto no-print" role="dialog" aria-modal="true">
+        <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity" onclick="closeDeleteModal()"></div>
+        <div class="flex min-h-full items-center justify-center p-4">
+            <div class="relative bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md p-6 text-center">
+                <div class="mx-auto w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mb-4">
+                    <i data-lucide="trash-2" class="w-6 h-6 text-red-600"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-800">Hapus Catatan Warta?</h3>
+                <p class="text-sm text-slate-500 mt-1.5">
+                    Apakah Anda yakin ingin menghapus catatan nomor <strong id="deleteTargetNumber" class="text-slate-800"></strong>? Tindakan ini tidak dapat dibatalkan.
+                </p>
+                <div class="mt-6 flex items-center justify-center gap-3">
+                    <button type="button" onclick="closeDeleteModal()"
+                        class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">
+                        Batal
+                    </button>
+                    <button type="button" id="confirmDeleteBtn"
+                        class="px-5 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-xl shadow-sm transition-colors">
+                        Ya, Hapus
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 no-print"></div>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        // Kunci penyimpanan localStorage
+        const STORAGE_KEY = 'buku_nomor_warta_data_v1';
+
+        // Mendapatkan tanggal hari ini dalam format YYYY-MM-DD (waktu lokal)
+        function getTodayISO() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset() * 60000;
+            return new Date(now.getTime() - offset).toISOString().split('T')[0];
+        }
+
+        // Mendapatkan jam saat ini dalam format HH:MM
+        function getCurrentHM() {
+            const now = new Date();
+            return now.toTimeString().slice(0, 5);
+        }
+
+        // State untuk baris input baru inline di atas tabel
+        function createEmptyNewRowDraft() {
+            return {
+                tanggal: '',
+                mulaiJam: '',
+                diisyaratkanKe: '',
+                disambutDari: '',
+                asalDari: '',
+                nomor: '',
+                macam: '',
+                kolaseJam: '',
+                oleh: '',
+                keterangan: ''
+            };
+        }
+
+        let newRowDraft = createEmptyNewRowDraft();
+        let newRowDirty = false;
+        let dirtyRowIds = new Set();
+
+        // Data contoh realistis untuk inisialisasi awal
+        const TEXT_FIELDS = ['diisyaratkanKe', 'disambutDari', 'asalDari', 'nomor', 'macam', 'oleh', 'keterangan'];
+        function normalizeRecord(rec) {
+            const out = { ...rec };
+            TEXT_FIELDS.forEach(f => { out[f] = String(out[f] || '').toUpperCase(); });
+            return out;
+        }
+
+        function getDefaultSampleData() {
+            return getRawSampleData().map(normalizeRecord);
+        }
+
+        function getRawSampleData() {
+            const today = getTodayISO();
+            return [
+                {
+                    id: 'wrt-1',
+                    tanggal: today,
+                    mulaiJam: '07:15',
+                    diisyaratkanKe: 'Stasiun Bojonegoro (BJ)',
+                    disambutDari: 'Stasiun Kalitidu (KIT)',
+                    asalDari: 'Pusat Pengendali KA (PK 8)',
+                    nomor: 'WRT/081/XII/2026',
+                    macam: 'Kilat',
+                    kolaseJam: '07:18',
+                    oleh: 'Budi Santoso',
+                    keterangan: 'Pemberitahuan KA 132 Dharmawangsa berangkat tepat waktu, jalur aman.'
+                },
+                {
+                    id: 'wrt-2',
+                    tanggal: today,
+                    mulaiJam: '08:40',
+                    diisyaratkanKe: 'Stasiun Babat (BBT)',
+                    disambutDari: 'Stasiun Sumberrejo (SRJ)',
+                    asalDari: 'Kepala Stasiun Bojonegoro',
+                    nomor: 'WRT/082/XII/2026',
+                    macam: 'Segera',
+                    kolaseJam: '08:43',
+                    oleh: 'Rina Marlina',
+                    keterangan: 'Konfirmasi persilangan KA 215 dengan KA 108 di emplasemen jalur 2.'
+                },
+                {
+                    id: 'wrt-3',
+                    tanggal: today,
+                    mulaiJam: '10:05',
+                    diisyaratkanKe: 'Resort Jalan Rel 8.4',
+                    disambutDari: 'PPKA Kapas (KPS)',
+                    asalDari: 'Unit Sintelis Daop 8',
+                    nomor: 'WRT/083/XII/2026',
+                    macam: 'Dinas',
+                    kolaseJam: '10:09',
+                    oleh: 'Ahmad Fauzi',
+                    keterangan: 'Pemeriksaan rutin wesel elektrik dan sinyal masuk pihak timur selesai.'
+                },
+                {
+                    id: 'wrt-4',
+                    tanggal: '2026-12-15',
+                    mulaiJam: '14:20',
+                    diisyaratkanKe: 'Seluruh Stasiun Lintas Utara',
+                    disambutDari: 'PPKA Cepu (CU)',
+                    asalDari: 'Manager Operasi Daop 8',
+                    nomor: 'MKL/045/XII/2026',
+                    macam: 'Maklumat',
+                    kolaseJam: '14:25',
+                    oleh: 'Dedi Kurniawan',
+                    keterangan: 'Maklumat perjalanan KA Luar Biasa (KLB) inspeksi lintas Semarang - Surabaya.'
+                }
+            ];
+        }
+
+        // State Aplikasi
+        let wartaList = [];
+        let deleteTargetId = null;
+
+        // ============ KONFIGURASI BACKEND (GOOGLE SHEETS) ============
+        // Tempel URL Web App Apps Script (berakhiran /exec) di bawah ini.
+        // Jika dibiarkan seperti semula, aplikasi berjalan di MODE LOKAL (data di peramban saja).
+        const API_URL = 'https://script.google.com/macros/s/AKfycbzIBdPx1vWU9c27cDi1ChB3FMhaCLp93O4nyzo53TwCjFBJm54Yj8Difhf0dVma4LFY/exec';
+        // Opsional: harus sama dengan CONFIG.API_KEY di Code.gs (kosongkan bila tidak dipakai)
+        const API_KEY = '';
+
+        const USE_BACKEND = /^https:\/\//i.test(API_URL);
+        const CACHE_KEY = 'buku_nomor_warta_cache_v2';
+        let isSaving = false;
+
+        // Indikator status koneksi
+        function setSyncStatus(mode) {
+            const map = {
+                loading: ['Memuat data...', 'bg-slate-100 text-slate-500', 'server'],
+                online:  ['Terhubung ke Google Sheets', 'bg-emerald-50 text-emerald-700', 'Google Sheets'],
+                local:   ['Mode lokal (belum terhubung ke Sheets)', 'bg-amber-50 text-amber-700', 'peramban lokal'],
+                offline: ['Gagal terhubung - menampilkan cache (baca saja)', 'bg-red-50 text-red-700', 'Google Sheets']
+            };
+            const [text, cls, storage] = map[mode];
+            const el = document.getElementById('syncStatus');
+            if (el) {
+                el.textContent = text;
+                el.className = `text-xs font-medium px-2.5 py-0.5 rounded-full ${cls}`;
+            }
+            const f = document.getElementById('footerStorage');
+            if (f) f.textContent = storage;
+        }
+
+        // Permintaan ke Apps Script. POST memakai text/plain agar tidak memicu preflight CORS.
+        async function apiRequest(method, payload) {
+            let res;
+            if (method === 'GET') {
+                const url = `${API_URL}?action=list&key=${encodeURIComponent(API_KEY)}&_=${Date.now()}`;
+                res = await fetch(url);
+            } else {
+                res = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ ...payload, key: API_KEY })
+                });
+            }
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            let json;
+            try { json = await res.json(); }
+            catch (e) { throw new Error('Respons server tidak valid (cek deployment Web App: akses harus "Anyone").'); }
+            if (!json.ok) throw new Error(json.error || 'Permintaan ditolak server');
+            return json;
+        }
+
+        // --- Penyimpanan lokal (dipakai hanya jika API_URL belum diisi) ---
+        function localRead() {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) return JSON.parse(raw).map(normalizeRecord);
+            const seed = getDefaultSampleData();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+            return seed;
+        }
+        function localWrite(list) { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); }
+
+        // Satu pintu akses data: otomatis memilih Google Sheets atau lokal
+        const Store = {
+            async list() {
+                if (USE_BACKEND) return (await apiRequest('GET')).data.map(normalizeRecord);
+                return localRead();
+            },
+            async create(data) {
+                if (USE_BACKEND) return (await apiRequest('POST', { action: 'create', ...data })).data;
+                const list = localRead();
+                const rec = normalizeRecord({ id: 'wrt-' + Date.now(), tanggal: getTodayISO(), ...data });
+                list.unshift(rec); localWrite(list);
+                return rec;
+            },
+            async update(id, data) {
+                if (USE_BACKEND) return (await apiRequest('POST', { action: 'update', id, ...data })).data;
+                const list = localRead();
+                const i = list.findIndex(x => x.id === id);
+                if (i < 0) throw new Error('Data tidak ditemukan.');
+                list[i] = normalizeRecord({ ...list[i], ...data, id, tanggal: list[i].tanggal });
+                localWrite(list);
+                return list[i];
+            },
+            async remove(id) {
+                if (USE_BACKEND) { await apiRequest('POST', { action: 'delete', id }); return; }
+                localWrite(localRead().filter(x => x.id !== id));
+            }
+        };
+
+        function cacheList() {
+            if (!USE_BACKEND) return;
+            try { localStorage.setItem(CACHE_KEY, JSON.stringify(wartaList)); } catch (e) { /* abaikan */ }
+        }
+
+        // Muat data dari Google Sheets (atau lokal)
+        async function loadData() {
+            setSyncStatus('loading');
+            try {
+                wartaList = await Store.list();
+                setSyncStatus(USE_BACKEND ? 'online' : 'local');
+                cacheList();
+            } catch (error) {
+                console.error('Gagal memuat data:', error);
+                if (USE_BACKEND) {
+                    try { wartaList = JSON.parse(localStorage.getItem(CACHE_KEY) || '[]').map(normalizeRecord); }
+                    catch (e) { wartaList = []; }
+                    setSyncStatus('offline');
+                    showToast('Gagal memuat dari Google Sheets: ' + error.message, 'error');
+                } else {
+                    wartaList = getDefaultSampleData();
+                    setSyncStatus('local');
+                }
+            }
+        }
+
+        // Nonaktifkan tombol sementara proses simpan berlangsung
+        function setRowBusy(rowEl, busy) {
+            if (!rowEl) return;
+            rowEl.querySelectorAll('button').forEach(b => {
+                b.disabled = busy;
+                b.classList.toggle('opacity-50', busy);
+                b.classList.toggle('cursor-wait', busy);
+            });
+        }
+
+        // Format Tanggal Indonesia (DD/MM/YYYY)
+        function formatDateDisplay(isoDate) {
+            if (!isoDate) return '-';
+            const parts = isoDate.split('-');
+            if (parts.length !== 3) return isoDate;
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+
+        // Sanitasi HTML untuk mencegah XSS
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // Mendapatkan data yang sudah difilter oleh Search Bar dan Date Filter
+        function getFilteredData() {
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            const dateVal = document.getElementById('dateFilter').value;
+
+            return wartaList.filter(item => {
+                const matchesDate = !dateVal || item.tanggal === dateVal;
+                const matchesQuery = !query || [
+                    item.tanggal,
+                    formatDateDisplay(item.tanggal),
+                    item.mulaiJam,
+                    item.diisyaratkanKe,
+                    item.disambutDari,
+                    item.asalDari,
+                    item.nomor,
+                    item.macam,
+                    item.kolaseJam,
+                    item.oleh,
+                    item.keterangan
+                ].some(field => String(field || '').toLowerCase().includes(query));
+
+                return matchesDate && matchesQuery;
+            });
+        }
+
+        // Warna teks/bg select macam sesuai kategori
+        function getMacamSelectClass(macam) {
+            const map = {
+                'KILAT': 'text-red-700 font-semibold bg-red-50/70',
+                'SEGERA': 'text-amber-700 font-semibold bg-amber-50/70',
+                'MAKLUMAT': 'text-purple-700 font-semibold bg-purple-50/70',
+                'DINAS': 'text-[#2B7FC9] font-semibold bg-blue-50/70',
+                'BIASA': 'text-slate-700 font-medium'
+            };
+            return map[String(macam || '').trim().toUpperCase()] || 'text-slate-700 font-medium';
+        }
+
+        // Render Baris Baru Inline (selalu tersedia di baris paling atas tbody)
+        function buildNewRowHTML() {
+            const hasAnyInput = Object.values(newRowDraft).some(v => String(v || '').trim() !== '');
+            const showSave = newRowDirty || hasAnyInput;
+
+            return `
+                <tr id="inlineNewRow" class="new-row bg-[#56AAEF]/10 border-b-2 border-[#2B7FC9]/30 align-middle no-print">
+                    <td class="py-2 px-1">
+                        <input type="text" data-field="tanggal" value="${formatDateDisplay(getTodayISO())}"
+                            readonly tabindex="-1"
+                            title="1. Tanggal (Otomatis mengikuti tanggal hari ini)"
+                            class="cell-input text-[11px] font-medium">
+                    </td>
+                    <td class="py-2 px-1">
+                        <input type="time" data-field="mulaiJam" value="${escapeHTML(newRowDraft.mulaiJam)}"
+                            oninput="onNewRowInput(this)" onchange="onNewRowInput(this)"
+                            title="2. Mulai Memanggil Jam (Opsional)"
+                            class="cell-input font-mono text-[11px]">
+                    </td>
+                    <td class="py-2 px-1">
+                        <input type="text" data-field="diisyaratkanKe" value="${escapeHTML(newRowDraft.diisyaratkanKe)}"
+                            oninput="onNewRowInput(this)" placeholder="Diisyaratkan ke..."
+                            class="cell-input">
+                    </td>
+                    <td class="py-2 px-1">
+                        <input type="text" data-field="disambutDari" value="${escapeHTML(newRowDraft.disambutDari)}"
+                            oninput="onNewRowInput(this)" placeholder="Disambut dari..."
+                            class="cell-input">
+                    </td>
+                    <td class="py-2 px-1">
+                        <input type="text" data-field="asalDari" value="${escapeHTML(newRowDraft.asalDari)}"
+                            oninput="onNewRowInput(this)" placeholder="Asal telegram..."
+                            class="cell-input">
+                    </td>
+                    <td class="py-2 px-1 bg-[#2B7FC9]/5">
+                        <input type="text" data-field="nomor" value="${escapeHTML(newRowDraft.nomor)}"
+                            oninput="onNewRowInput(this)" placeholder="Nomor * (Wajib)"
+                            class="cell-input font-semibold text-[#2B7FC9]">
+                    </td>
+                    <td class="py-2 px-1 bg-[#2B7FC9]/5">
+                        <input type="text" data-field="macam" value="${escapeHTML(newRowDraft.macam)}"
+                            oninput="onNewRowInput(this)" placeholder="Macam * (Wajib)"
+                            class="cell-input ${getMacamSelectClass(newRowDraft.macam)}">
+                    </td>
+                    <td class="py-2 px-1 bg-[#2B7FC9]/5">
+                        <input type="time" data-field="kolaseJam" value="${escapeHTML(newRowDraft.kolaseJam)}"
+                            oninput="onNewRowInput(this)" onchange="onNewRowInput(this)"
+                            title="8. Kolase Jam (Wajib)"
+                            class="cell-input font-mono text-[11px]">
+                    </td>
+                    <td class="py-2 px-1">
+                        <input type="text" data-field="oleh" value="${escapeHTML(newRowDraft.oleh)}"
+                            oninput="onNewRowInput(this)" placeholder="Oleh..."
+                            class="cell-input">
+                    </td>
+                    <td class="py-2 px-1">
+                        <input type="text" data-field="keterangan" value="${escapeHTML(newRowDraft.keterangan)}"
+                            oninput="onNewRowInput(this)" placeholder="Keterangan..."
+                            class="cell-input">
+                    </td>
+                    <td class="py-2 px-1 text-center border-l border-[#2B7FC9]/20" id="newRowActionCell">
+                        ${showSave ? `
+                            <div class="inline-flex items-center justify-center gap-1">
+                                <button type="button" onclick="saveNewRow()" title="Simpan Baris Baru"
+                                    class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-white bg-[#2B7FC9] hover:bg-[#246eb0] rounded-md shadow-xs transition-colors cursor-pointer">
+                                    <i data-lucide="check" class="w-3 h-3"></i>
+                                    <span>Save</span>
+                                </button>
+                                <button type="button" onclick="clearNewRow()" title="Reset Baris Baru"
+                                    class="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 rounded-md transition-colors cursor-pointer">
+                                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        ` : `
+                            <span class="inline-block text-[10px] font-medium text-[#2B7FC9] bg-white/80 px-1.5 py-0.5 rounded border border-[#56AAEF]/40">
+                                Baris Baru
+                            </span>
+                        `}
+                    </td>
+                </tr>
+            `;
+        }
+
+        // Render Tabel Utama (Baris Baru + Seluruh Baris Data Inline Editable)
+        function renderTable() {
+            const tbody = document.getElementById('wartaTableBody');
+            const emptyState = document.getElementById('emptyState');
+            const filteredBadge = document.getElementById('filteredBadge');
+            const filtered = getFilteredData();
+
+            filteredBadge.textContent = `${filtered.length} Data`;
+
+            const newRowHTML = buildNewRowHTML();
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = newRowHTML;
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                const rowsHTML = filtered.map((item) => {
+                    const isDirty = dirtyRowIds.has(item.id);
+                    return `
+                        <tr data-row-id="${item.id}" class="${isDirty ? 'bg-amber-50/50' : 'hover:bg-blue-50/30'} transition-colors align-middle">
+                            <td class="py-1.5 px-1">
+                                <span class="hidden print:inline">${formatDateDisplay(item.tanggal)}</span>
+                                <input type="text" data-field="tanggal" value="${formatDateDisplay(item.tanggal)}"
+                                    readonly tabindex="-1"
+                                    class="cell-input text-[11px] font-medium text-slate-800">
+                            </td>
+                            <td class="py-1.5 px-1">
+                                <span class="hidden print:inline">${escapeHTML(item.mulaiJam) || '-'}</span>
+                                <input type="time" data-field="mulaiJam" value="${escapeHTML(item.mulaiJam)}"
+                                    oninput="onExistingRowInput('${item.id}', this)" onchange="onExistingRowInput('${item.id}', this)"
+                                    class="cell-input font-mono text-[11px] text-slate-700">
+                            </td>
+                            <td class="py-1.5 px-1">
+                                <span class="hidden print:inline">${escapeHTML(item.diisyaratkanKe) || '-'}</span>
+                                <input type="text" data-field="diisyaratkanKe" value="${escapeHTML(item.diisyaratkanKe)}"
+                                    oninput="onExistingRowInput('${item.id}', this)" placeholder="-"
+                                    class="cell-input font-medium text-slate-700">
+                            </td>
+                            <td class="py-1.5 px-1">
+                                <span class="hidden print:inline">${escapeHTML(item.disambutDari) || '-'}</span>
+                                <input type="text" data-field="disambutDari" value="${escapeHTML(item.disambutDari)}"
+                                    oninput="onExistingRowInput('${item.id}', this)" placeholder="-"
+                                    class="cell-input text-slate-700">
+                            </td>
+                            <td class="py-1.5 px-1">
+                                <span class="hidden print:inline">${escapeHTML(item.asalDari) || '-'}</span>
+                                <input type="text" data-field="asalDari" value="${escapeHTML(item.asalDari)}"
+                                    oninput="onExistingRowInput('${item.id}', this)" placeholder="-"
+                                    class="cell-input text-slate-700">
+                            </td>
+                            <td class="py-1.5 px-1">
+                                <span class="hidden print:inline">${escapeHTML(item.nomor)}</span>
+                                <input type="text" data-field="nomor" value="${escapeHTML(item.nomor)}"
+                                    oninput="onExistingRowInput('${item.id}', this)" placeholder="Nomor *"
+                                    class="cell-input font-semibold text-[#2B7FC9]">
+                            </td>
+                            <td class="py-1.5 px-1">
+                                <span class="hidden print:inline">${escapeHTML(item.macam)}</span>
+                                <input type="text" data-field="macam" value="${escapeHTML(item.macam)}"
+                                    oninput="onExistingRowInput('${item.id}', this)" placeholder="Macam *"
+                                    class="cell-input ${getMacamSelectClass(item.macam)}">
+                            </td>
+                            <td class="py-1.5 px-1">
+                                <span class="hidden print:inline">${escapeHTML(item.kolaseJam)}</span>
+                                <input type="time" data-field="kolaseJam" value="${escapeHTML(item.kolaseJam)}"
+                                    oninput="onExistingRowInput('${item.id}', this)" onchange="onExistingRowInput('${item.id}', this)"
+                                    class="cell-input font-mono text-[11px] text-slate-700">
+                            </td>
+                            <td class="py-1.5 px-1">
+                                <span class="hidden print:inline">${escapeHTML(item.oleh) || '-'}</span>
+                                <input type="text" data-field="oleh" value="${escapeHTML(item.oleh)}"
+                                    oninput="onExistingRowInput('${item.id}', this)" placeholder="-"
+                                    class="cell-input font-medium text-slate-800">
+                            </td>
+                            <td class="py-1.5 px-1">
+                                <span class="hidden print:inline">${escapeHTML(item.keterangan) || '-'}</span>
+                                <input type="text" data-field="keterangan" value="${escapeHTML(item.keterangan)}"
+                                    oninput="onExistingRowInput('${item.id}', this)" placeholder="-"
+                                    class="cell-input text-slate-600">
+                            </td>
+                            <td class="py-1.5 px-1 text-center no-print border-l border-slate-100 action-cell">
+                                ${renderRowActionButtons(item.id, item.nomor, isDirty)}
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+
+                tbody.innerHTML = newRowHTML + rowsHTML;
+            }
+
+            updateStatistics();
+            lucide.createIcons();
+        }
+
+        // Render tombol di kolom Aksi untuk baris data yang sudah ada
+        function renderRowActionButtons(id, nomor, isDirty) {
+            if (isDirty) {
+                return `
+                    <div class="inline-flex items-center justify-center gap-1">
+                        <button type="button" onclick="saveExistingRow('${id}')" title="Simpan Perubahan"
+                            class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-white bg-[#2B7FC9] hover:bg-[#246eb0] rounded-md shadow-xs transition-colors cursor-pointer">
+                            <i data-lucide="check" class="w-3 h-3"></i>
+                            <span>Save</span>
+                        </button>
+                        <button type="button" onclick="promptDelete('${id}', '${escapeHTML(nomor)}')" title="Hapus Catatan"
+                            class="p-1 text-red-500 hover:text-white hover:bg-red-500 rounded-md transition-colors cursor-pointer">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                `;
+            }
+            return `
+                <div class="inline-flex items-center justify-center">
+                    <button type="button" onclick="promptDelete('${id}', '${escapeHTML(nomor)}')" title="Hapus Catatan"
+                        class="p-1 text-slate-400 hover:text-white hover:bg-red-500 rounded-md transition-colors cursor-pointer">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            `;
+        }
+
+        // Handler saat user mengetik/mengubah nilai di Baris Baru
+        function onNewRowInput(el) {
+            const field = el.dataset.field;
+            newRowDraft[field] = el.value;
+            el.classList.remove('input-error');
+
+            if (field === 'macam') {
+                el.className = `cell-input ${getMacamSelectClass(el.value)}`;
+            }
+
+            const hasAnyInput = Object.values(newRowDraft).some(v => String(v || '').trim() !== '');
+            if (hasAnyInput !== newRowDirty) {
+                newRowDirty = hasAnyInput;
+                const actionCell = document.getElementById('newRowActionCell');
+                if (actionCell) {
+                    actionCell.innerHTML = newRowDirty ? `
+                        <div class="inline-flex items-center justify-center gap-1">
+                            <button type="button" onclick="saveNewRow()" title="Simpan Baris Baru"
+                                class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-white bg-[#2B7FC9] hover:bg-[#246eb0] rounded-md shadow-xs transition-colors cursor-pointer">
+                                <i data-lucide="check" class="w-3 h-3"></i>
+                                <span>Save</span>
+                            </button>
+                            <button type="button" onclick="clearNewRow()" title="Reset Baris Baru"
+                                class="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 rounded-md transition-colors cursor-pointer">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    ` : `
+                        <span class="inline-block text-[10px] font-medium text-[#2B7FC9] bg-white/80 px-1.5 py-0.5 rounded border border-[#56AAEF]/40">
+                            Baris Baru
+                        </span>
+                    `;
+                    lucide.createIcons();
+                }
+            }
+        }
+
+        // Fokuskan kursor ke baris baru (ketika klik tombol "+ Tambah Baris")
+        function focusNewRow() {
+            const newRow = document.getElementById('inlineNewRow');
+            if (newRow) {
+                newRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                const nomorInput = newRow.querySelector('[data-field="nomor"]');
+                if (nomorInput) nomorInput.focus();
+            }
+        }
+
+        // Bersihkan draft baris baru
+        function clearNewRow() {
+            newRowDraft = createEmptyNewRowDraft();
+            newRowDirty = false;
+            renderTable();
+        }
+
+        // Validasi 3 kolom wajib (Nomor, Macam, Kolase Jam)
+        function validateMandatoryFields(rowEl, dataObj) {
+            const requiredFields = [
+                { key: 'nomor', label: 'Nomor' },
+                { key: 'macam', label: 'Macam' },
+                { key: 'kolaseJam', label: 'Kolase Jam' }
+            ];
+
+            let firstInvalidEl = null;
+            const missingLabels = [];
+
+            requiredFields.forEach(req => {
+                const inputEl = rowEl.querySelector(`[data-field="${req.key}"]`);
+                const val = String(dataObj[req.key] || '').trim();
+                if (!val) {
+                    missingLabels.push(req.label);
+                    if (inputEl) {
+                        inputEl.classList.add('input-error');
+                        if (!firstInvalidEl) firstInvalidEl = inputEl;
+                    }
+                } else if (inputEl) {
+                    inputEl.classList.remove('input-error');
+                }
+            });
+
+            if (missingLabels.length > 0) {
+                if (firstInvalidEl) firstInvalidEl.focus();
+                showToast(`Wajib diisi: ${missingLabels.join(', ')}!`, 'error');
+                return false;
+            }
+
+            return true;
+        }
+
+        // Simpan Baris Baru ke Google Sheets
+        async function saveNewRow() {
+            if (isSaving) return;
+            const rowEl = document.getElementById('inlineNewRow');
+            if (!rowEl) return;
+
+            // Baca nilai terkini langsung dari DOM (semua huruf besar)
+            const currentData = {};
+            rowEl.querySelectorAll('[data-field]').forEach(el => {
+                currentData[el.dataset.field] = el.value.trim().toUpperCase();
+            });
+
+            // Validasi hanya Nomor, Macam, dan Kolase Jam
+            if (!validateMandatoryFields(rowEl, currentData)) {
+                return;
+            }
+
+            // Tanggal tidak dikirim: ditentukan otomatis oleh server (tanggal real-time)
+            const payload = {
+                mulaiJam: currentData.mulaiJam || '',
+                diisyaratkanKe: currentData.diisyaratkanKe || '',
+                disambutDari: currentData.disambutDari || '',
+                asalDari: currentData.asalDari || '',
+                nomor: currentData.nomor,
+                macam: currentData.macam,
+                kolaseJam: currentData.kolaseJam,
+                oleh: currentData.oleh || '',
+                keterangan: currentData.keterangan || ''
+            };
+
+            isSaving = true;
+            setRowBusy(rowEl, true);
+            try {
+                const saved = await Store.create(payload);
+                wartaList.unshift(normalizeRecord(saved));
+                cacheList();
+
+                // Reset baris baru
+                newRowDraft = createEmptyNewRowDraft();
+                newRowDirty = false;
+
+                renderTable();
+                showToast(`Warta nomor ${saved.nomor} berhasil disimpan.`);
+            } catch (error) {
+                console.error(error);
+                setRowBusy(document.getElementById('inlineNewRow'), false);
+                showToast('Gagal menyimpan: ' + error.message, 'error');
+            } finally {
+                isSaving = false;
+            }
+        }
+
+        // Handler saat sel di baris yang sudah ada diedit langsung
+        function onExistingRowInput(id, el) {
+            el.classList.remove('input-error');
+            if (el.dataset.field === 'macam') {
+                el.className = `cell-input ${getMacamSelectClass(el.value)}`;
+            }
+
+            if (!dirtyRowIds.has(id)) {
+                dirtyRowIds.add(id);
+                const rowEl = document.querySelector(`tr[data-row-id="${id}"]`);
+                if (rowEl) {
+                    rowEl.classList.remove('hover:bg-blue-50/30');
+                    rowEl.classList.add('bg-amber-50/50');
+                    const actionCell = rowEl.querySelector('.action-cell');
+                    const nomorVal = rowEl.querySelector('[data-field="nomor"]')?.value || '';
+                    if (actionCell) {
+                        actionCell.innerHTML = renderRowActionButtons(id, nomorVal, true);
+                        lucide.createIcons();
+                    }
+                }
+            }
+        }
+
+        // Simpan perubahan pada baris yang sudah ada
+        async function saveExistingRow(id) {
+            if (isSaving) return;
+            const rowEl = document.querySelector(`tr[data-row-id="${id}"]`);
+            if (!rowEl) return;
+
+            const updatedData = {};
+            rowEl.querySelectorAll('[data-field]').forEach(el => {
+                updatedData[el.dataset.field] = el.value.trim().toUpperCase();
+            });
+
+            // Validasi hanya Nomor, Macam, dan Kolase Jam
+            if (!validateMandatoryFields(rowEl, updatedData)) {
+                return;
+            }
+
+            // Tanggal tidak bisa diubah manual (tetap sesuai saat data dibuat)
+            const payload = {
+                mulaiJam: updatedData.mulaiJam || '',
+                diisyaratkanKe: updatedData.diisyaratkanKe || '',
+                disambutDari: updatedData.disambutDari || '',
+                asalDari: updatedData.asalDari || '',
+                nomor: updatedData.nomor,
+                macam: updatedData.macam,
+                kolaseJam: updatedData.kolaseJam,
+                oleh: updatedData.oleh || '',
+                keterangan: updatedData.keterangan || ''
+            };
+
+            isSaving = true;
+            setRowBusy(rowEl, true);
+            try {
+                const saved = await Store.update(id, payload);
+                const index = wartaList.findIndex(item => item.id === id);
+                if (index !== -1) wartaList[index] = normalizeRecord(saved);
+                dirtyRowIds.delete(id);
+                cacheList();
+                renderTable();
+                showToast(`Perubahan pada nomor ${saved.nomor} berhasil disimpan.`);
+            } catch (error) {
+                console.error(error);
+                setRowBusy(document.querySelector(`tr[data-row-id="${id}"]`), false);
+                showToast('Gagal menyimpan perubahan: ' + error.message, 'error');
+            } finally {
+                isSaving = false;
+            }
+        }
+
+        // Update Kartu Statistik
+        function updateStatistics() {
+            document.getElementById('statTotal').textContent = wartaList.length;
+
+            if (wartaList.length > 0) {
+                const latest = wartaList[0];
+                document.getElementById('statLastNumber').textContent = latest.nomor || '-';
+                document.getElementById('statLastOfficer').textContent = `Oleh: ${latest.oleh || '-'}`;
+            } else {
+                document.getElementById('statLastNumber').textContent = '-';
+                document.getElementById('statLastOfficer').textContent = 'Oleh: -';
+            }
+        }
+
+        // Modal Konfirmasi Hapus
+        function promptDelete(id, nomorWarta) {
+            deleteTargetId = id;
+            document.getElementById('deleteTargetNumber').textContent = nomorWarta || '(Tanpa Nomor)';
+            document.getElementById('deleteModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeDeleteModal() {
+            deleteTargetId = null;
+            document.getElementById('deleteModal').classList.add('hidden');
+        }
+
+        document.getElementById('confirmDeleteBtn').addEventListener('click', async function() {
+            if (!deleteTargetId || isSaving) return;
+            const id = deleteTargetId;
+            const btn = this;
+            isSaving = true;
+            btn.disabled = true;
+            btn.classList.add('opacity-60');
+            try {
+                await Store.remove(id);
+                wartaList = wartaList.filter(item => item.id !== id);
+                dirtyRowIds.delete(id);
+                cacheList();
+                renderTable();
+                showToast('Catatan warta telah dihapus.', 'info');
+                closeDeleteModal();
+            } catch (error) {
+                console.error(error);
+                showToast('Gagal menghapus: ' + error.message, 'error');
+            } finally {
+                isSaving = false;
+                btn.disabled = false;
+                btn.classList.remove('opacity-60');
+            }
+        });
+
+        // Ekspor ke CSV (Kompatibel dengan Microsoft Excel)
+        function exportToCSV() {
+            const filtered = getFilteredData();
+            if (filtered.length === 0) {
+                showToast('Tidak ada data untuk diekspor.', 'error');
+                return;
+            }
+
+            const headers = [
+                'Tanggal',
+                'Mulai Memanggil Jam',
+                'Diisyaratkan Ke',
+                'Disambut Dari',
+                'Telegram Asal Dari',
+                'Nomor',
+                'Macam',
+                'Kolase Jam',
+                'Oleh',
+                'Keterangan'
+            ];
+
+            const rows = filtered.map(item => [
+                formatDateDisplay(item.tanggal),
+                item.mulaiJam,
+                item.diisyaratkanKe,
+                item.disambutDari,
+                item.asalDari,
+                item.nomor,
+                item.macam,
+                item.kolaseJam,
+                item.oleh,
+                item.keterangan
+            ].map(val => `"${String(val || '').replace(/"/g, '""')}"`).join(','));
+
+            // Tambahkan BOM UTF-8 agar karakter terbaca rapi di Excel
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `Buku_Nomor_Warta_${getTodayISO()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('File CSV berhasil diunduh.');
+        }
+
+        // Cetak Tabel (Print)
+        function printTable() {
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('id-ID', {
+                day: '2-digit', month: 'long', year: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            });
+            const dateFilter = document.getElementById('dateFilter').value;
+
+            document.getElementById('printTimestamp').textContent = dateStr + ' WIB';
+            document.getElementById('printFilterInfo').textContent = dateFilter ? formatDateDisplay(dateFilter) : 'Semua Tanggal';
+
+            window.print();
+        }
+
+        // Muat ulang data terbaru dari Google Sheets
+        async function refreshData() {
+            if (isSaving) return;
+            dirtyRowIds.clear();
+            await loadData();
+            renderTable();
+            if (!USE_BACKEND || document.getElementById('syncStatus').textContent.indexOf('Gagal') === -1) {
+                showToast('Data berhasil dimuat ulang.');
+            }
+        }
+
+        // Toast Notification Helper
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+
+            const bgColors = {
+                success: 'bg-[#2B7FC9] text-white border-[#56AAEF]',
+                info: 'bg-slate-800 text-white border-slate-700',
+                error: 'bg-red-600 text-white border-red-500'
+            };
+
+            toast.className = `flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium transform transition-all duration-300 translate-y-2 opacity-0 ${bgColors[type] || bgColors.success}`;
+            toast.innerHTML = `
+                <i data-lucide="${type === 'error' ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4 shrink-0"></i>
+                <span>${escapeHTML(message)}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // Jam & Tanggal Real-time di Navbar
+        function updateClock() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('id-ID', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            }).replace(/\./g, ':');
+
+            const dateStr = now.toLocaleDateString('id-ID', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            });
+
+            document.getElementById('liveTime').textContent = `${timeStr} WIB`;
+            document.getElementById('liveDate').textContent = dateStr;
+            document.getElementById('footerYear').textContent = now.getFullYear();
+
+            // Tanggal otomatis: perbarui kolom tanggal baris baru & statistik saat hari berganti
+            const todayISO = getTodayISO();
+            const newDateEl = document.querySelector('#inlineNewRow [data-field="tanggal"]');
+            if (newDateEl) newDateEl.value = formatDateDisplay(todayISO);
+            if (window._lastDateISO && window._lastDateISO !== todayISO) updateStatistics();
+            window._lastDateISO = todayISO;
+        }
+
+        // Toggle Tombol Reset Filter
+        function toggleResetFilterButton() {
+            const searchVal = document.getElementById('searchInput').value;
+            const dateVal = document.getElementById('dateFilter').value;
+            const resetBtn = document.getElementById('resetFilterBtn');
+
+            if (searchVal || dateVal) {
+                resetBtn.classList.remove('hidden');
+            } else {
+                resetBtn.classList.add('hidden');
+            }
+        }
+
+        // Event Listeners untuk Pencarian & Filter
+        document.getElementById('searchInput').addEventListener('input', () => {
+            toggleResetFilterButton();
+            renderTable();
+        });
+
+        document.getElementById('dateFilter').addEventListener('change', () => {
+            toggleResetFilterButton();
+            renderTable();
+        });
+
+        document.getElementById('resetFilterBtn').addEventListener('click', () => {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('dateFilter').value = '';
+            toggleResetFilterButton();
+            renderTable();
+        });
+
+        // Tutup modal dengan tombol Escape
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeDeleteModal();
+            }
+        });
+
+        // Paksa huruf besar saat mengetik (capture phase: jalan sebelum handler inline)
+        document.addEventListener('input', (e) => {
+            const el = e.target;
+            if (el.matches && el.matches('input[type="text"].cell-input') && !el.readOnly) {
+                const up = el.value.toUpperCase();
+                if (up !== el.value) {
+                    const start = el.selectionStart, end = el.selectionEnd;
+                    el.value = up;
+                    try { el.setSelectionRange(start, end); } catch (_) {}
+                }
+            }
+        }, true);
+
+        // Jalankan saat halaman dimuat
+        window.addEventListener('DOMContentLoaded', () => {
+            updateClock();
+            setInterval(updateClock, 1000);
+            document.getElementById('filteredBadge').textContent = 'Memuat...';
+            loadData().then(renderTable);
+        });
+    </script>
+</body>
+</html>
