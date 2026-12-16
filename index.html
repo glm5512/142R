@@ -96,8 +96,7 @@
         .cell-input[readonly]:hover { background-color: #f1f5f9; border-color: transparent; }
 
         /* Lembar kerja harian */
-        .section-row td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .slot-empty td { height: 2.25rem; }
+                .slot-empty td { height: 2.25rem; }
 
         /* Pengaturan khusus saat mencetak dokumen (Print Mode) */
         @media print {
@@ -205,7 +204,7 @@
                         <h2 id="statPpkpNumber" class="text-2xl font-bold mt-1 truncate max-w-[260px]">-</h2>
                         <p class="text-xs text-blue-100 mt-2 flex items-center gap-1">
                             <span class="inline-block w-2 h-2 rounded-full bg-[#56AAEF] shrink-0"></span>
-                            <span id="statPpkpInfo" class="truncate max-w-[260px]">Belum ada nomor tutup ke PPKP</span>
+                            <span id="statPpkpInfo" class="truncate max-w-[260px]">Belum ada nomor ke PPKP</span>
                         </p>
                     </div>
                     <div class="p-3 bg-white/15 rounded-xl">
@@ -220,7 +219,7 @@
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Rencana Nomor Tutup ke <strong class="font-extrabold text-slate-800">KBR</strong></p>
                     <h2 id="statKbrNumber" class="text-2xl font-bold text-slate-800 mt-1.5 truncate max-w-[260px]">-</h2>
-                    <p id="statKbrInfo" class="text-xs text-slate-500 mt-2 truncate max-w-[260px]">Belum ada nomor tutup ke KBR</p>
+                    <p id="statKbrInfo" class="text-xs text-slate-500 mt-2 truncate max-w-[260px]">Belum ada nomor ke KBR</p>
                 </div>
                 <div class="p-3 bg-[#56AAEF]/15 rounded-xl">
                     <i data-lucide="file-badge" class="w-6 h-6 text-[#56AAEF]"></i>
@@ -292,7 +291,7 @@
             <div class="px-4 py-3 bg-slate-50/80 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2 no-print">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="w-2.5 h-2.5 rounded-full bg-[#2B7FC9]"></span>
-                    <h3 class="text-sm font-semibold text-slate-700">Lembar Kerja Harian: 7 Nomor Dinas Buka + 7 Nomor Dinas Tutup (isi langsung di baris biru)</h3>
+                    <h3 class="text-sm font-semibold text-slate-700">Lembar Kerja Harian: 14 nomor per hari (isi langsung di baris biru)</h3>
                     <span id="filteredBadge" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#56AAEF]/15 text-[#2B7FC9]">
                         0 Data
                     </span>
@@ -399,12 +398,8 @@
         }
 
         // ============ LEMBAR KERJA HARIAN ============
-        // Setiap hari: 7 nomor DINAS BUKA + 7 nomor DINAS TUTUP (normal = 14). Bila lebih, baris bertambah otomatis.
-        const SLOTS_PER_SECTION = 7;
-        const SECTIONS = [
-            { jenis: 'BUKA',  title: 'NOMOR DINAS BUKA',  bar: 'bg-sky-100 text-[#1e5c94]',     dot: 'bg-[#2B7FC9]' },
-            { jenis: 'TUTUP', title: 'NOMOR DINAS TUTUP', bar: 'bg-indigo-100 text-indigo-800', dot: 'bg-indigo-500' }
-        ];
+        // Setiap hari normalnya 14 nomor. Bila lebih, baris tambahan muncul otomatis.
+        const SLOTS_PER_DAY = 14;
         let viewDate = getTodayISO();   // tanggal lembar kerja yang sedang ditampilkan
         let followToday = true;         // true = otomatis pindah ke hari baru saat lewat tengah malam
 
@@ -422,12 +417,12 @@
             };
         }
 
-        let newRowDrafts = { BUKA: createEmptyNewRowDraft(), TUTUP: createEmptyNewRowDraft() };
-        let newRowDirty = { BUKA: false, TUTUP: false };
+        let newRowDraft = createEmptyNewRowDraft();
+        let newRowDirty = false;
         let dirtyRowIds = new Set();
 
         // Data contoh realistis untuk inisialisasi awal
-        const TEXT_FIELDS = ['diisyaratkanKe', 'disambutDari', 'asalDari', 'nomor', 'macam', 'oleh', 'keterangan', 'jenis'];
+        const TEXT_FIELDS = ['diisyaratkanKe', 'disambutDari', 'asalDari', 'nomor', 'macam', 'oleh', 'keterangan'];
         function normalizeRecord(rec) {
             const out = { ...rec };
             TEXT_FIELDS.forEach(f => { out[f] = String(out[f] || '').toUpperCase(); });
@@ -435,11 +430,7 @@
         }
 
         function getDefaultSampleData() {
-            return getRawSampleData().map((r, i) => normalizeRecord({
-                ...r,
-                tanggal: getTodayISO(),
-                jenis: r.jenis || (i % 2 === 0 ? 'BUKA' : 'TUTUP')
-            }));
+            return getRawSampleData().map(r => normalizeRecord({ ...r, tanggal: getTodayISO() }));
         }
 
         function getRawSampleData() {
@@ -647,13 +638,9 @@
                 .replace(/'/g, '&#039;');
         }
 
-        // Baris untuk hari yang ditampilkan, urut dari nomor 1 (tercatat paling awal)
-        function getDayRows(jenis) {
-            return wartaList.filter(i => i.tanggal === viewDate && i.jenis === jenis).reverse();
-        }
-        // Data lama yang belum punya jenis BUKA/TUTUP
-        function getLegacyRows() {
-            return wartaList.filter(i => i.tanggal === viewDate && i.jenis !== 'BUKA' && i.jenis !== 'TUTUP').reverse();
+        // Semua baris pada hari yang ditampilkan, urut dari nomor 1 (tercatat paling awal)
+        function getDayRows() {
+            return wartaList.filter(i => i.tanggal === viewDate).reverse();
         }
 
         // Warna teks/bg select macam sesuai kategori
@@ -669,19 +656,19 @@
         }
 
         function slotNoCell(n) {
-            const extra = n > SLOTS_PER_SECTION;
-            return `<td class="py-1.5 px-1 text-center font-bold tabular-nums ${extra ? 'text-amber-600' : 'text-slate-500'}" title="${extra ? 'Nomor tambahan (melebihi 7)' : ''}">${n}</td>`;
+            const extra = n > SLOTS_PER_DAY;
+            return `<td class="py-1.5 px-1 text-center font-bold tabular-nums ${extra ? 'text-amber-600' : 'text-slate-500'}" title="${extra ? 'Nomor tambahan (melebihi 14)' : ''}">${n}</td>`;
         }
 
-        function newRowActionHTML(jenis, showSave) {
+        function newRowActionHTML(showSave) {
             return showSave ? `
                 <div class="inline-flex items-center justify-center gap-1">
-                    <button type="button" onclick="saveNewRow('${jenis}')" title="Simpan Baris Baru"
+                    <button type="button" onclick="saveNewRow()" title="Simpan Baris Baru"
                         class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-white bg-[#2B7FC9] hover:bg-[#246eb0] rounded-md shadow-xs transition-colors cursor-pointer">
                         <i data-lucide="check" class="w-3 h-3"></i>
                         <span>Save</span>
                     </button>
-                    <button type="button" onclick="clearNewRow('${jenis}')" title="Reset Baris Baru"
+                    <button type="button" onclick="clearNewRow()" title="Reset Baris Baru"
                         class="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 rounded-md transition-colors cursor-pointer">
                         <i data-lucide="x" class="w-3.5 h-3.5"></i>
                     </button>
@@ -693,13 +680,13 @@
             `;
         }
 
-        // Baris input aktif (hanya 1 per bagian: nomor berikutnya yang akan diisi)
-        function buildNewRowHTML(jenis, slotNo) {
-            const draft = newRowDrafts[jenis];
-            const showSave = newRowDirty[jenis] || Object.values(draft).some(v => String(v || '').trim() !== '');
+        // Baris input aktif (nomor berikutnya yang akan diisi)
+        function buildNewRowHTML(slotNo) {
+            const draft = newRowDraft;
+            const showSave = newRowDirty || Object.values(draft).some(v => String(v || '').trim() !== '');
 
             return `
-                <tr id="newRow_${jenis}" data-jenis="${jenis}" class="new-row bg-[#56AAEF]/10 border-b-2 border-[#2B7FC9]/30 align-middle">
+                <tr id="newRow" class="new-row bg-[#56AAEF]/10 border-b-2 border-[#2B7FC9]/30 align-middle">
                     ${slotNoCell(slotNo)}
                     <td class="py-2 px-1">
                         <input type="time" data-field="mulaiJam" value="${escapeHTML(draft.mulaiJam)}"
@@ -748,14 +735,14 @@
                             oninput="onNewRowInput(this)" placeholder="Keterangan..."
                             class="cell-input">
                     </td>
-                    <td class="py-2 px-1 text-center border-l border-[#2B7FC9]/20 no-print" id="newRowAction_${jenis}">
-                        ${newRowActionHTML(jenis, showSave)}
+                    <td class="py-2 px-1 text-center border-l border-[#2B7FC9]/20 no-print" id="newRowAction">
+                        ${newRowActionHTML(showSave)}
                     </td>
                 </tr>
             `;
         }
 
-        // Baris kosong (slot yang belum terisi)
+        // Baris kosong (nomor yang belum terisi)
         function buildPlaceholderRowHTML(slotNo) {
             return `
                 <tr class="slot-empty bg-slate-50/70 align-middle">
@@ -766,30 +753,9 @@
             `;
         }
 
-        // Judul bagian: NOMOR DINAS BUKA / TUTUP
-        function buildSectionHeaderHTML(sec, count) {
-            const extra = count > SLOTS_PER_SECTION ? ` • +${count - SLOTS_PER_SECTION} tambahan` : '';
-            return `
-                <tr class="section-row" data-section="${sec.jenis}">
-                    <td colspan="11" class="${sec.bar} px-3 py-2 text-xs font-extrabold tracking-wider">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="inline-flex items-center gap-2"><span class="w-2 h-2 rounded-full ${sec.dot}"></span>${sec.title}</span>
-                            <span class="font-semibold text-[11px] normal-case tracking-normal">${Math.min(count, SLOTS_PER_SECTION)}/${SLOTS_PER_SECTION} terisi${extra}</span>
-                        </div>
-                    </td>
-                </tr>
-            `;
-        }
-
         // Baris data yang sudah tersimpan (inline editable)
-        function buildExistingRowHTML(item, slotNo, legacy) {
+        function buildExistingRowHTML(item, slotNo) {
             const isDirty = dirtyRowIds.has(item.id);
-            const actions = legacy
-                ? `<div class="inline-flex flex-col gap-1">
-                        <button type="button" onclick="assignJenis('${item.id}','BUKA')" class="px-1.5 py-0.5 text-[10px] font-semibold text-[#1e5c94] bg-sky-100 hover:bg-sky-200 rounded cursor-pointer">→ BUKA</button>
-                        <button type="button" onclick="assignJenis('${item.id}','TUTUP')" class="px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800 bg-indigo-100 hover:bg-indigo-200 rounded cursor-pointer">→ TUTUP</button>
-                   </div>`
-                : renderRowActionButtons(item.id, item.nomor, isDirty);
             const on = `oninput="onExistingRowInput('${item.id}', this)"`;
             return `
                 <tr data-row-id="${item.id}" class="${isDirty ? 'bg-amber-50/50' : 'hover:bg-blue-50/30'} transition-colors align-middle">
@@ -842,79 +808,34 @@
                             ${on} placeholder="-" class="cell-input text-slate-600">
                     </td>
                     <td class="py-1.5 px-1 text-center no-print border-l border-slate-100 action-cell">
-                        ${actions}
+                        ${renderRowActionButtons(item.id, item.nomor, isDirty)}
                     </td>
                 </tr>
             `;
         }
 
-        // Render lembar kerja 1 hari: BUKA (7+) lalu TUTUP (7+)
+        // Render lembar kerja 1 hari: nomor 1-14 (lebih bila perlu), polos tanpa pengelompokan
         function renderTable() {
             const tbody = document.getElementById('wartaTableBody');
             const isToday = viewDate === getTodayISO();
+            const rows = getDayRows();
+
+            // Minimal 14 baris; bila sudah terisi semua (hari ini) muncul 1 baris input tambahan
+            const lastSlot = Math.max(SLOTS_PER_DAY, rows.length + (isToday ? 1 : 0));
             let html = '';
-            let total = 0;
-            const counts = {};
-
-            SECTIONS.forEach(sec => {
-                const rows = getDayRows(sec.jenis);
-                counts[sec.jenis] = rows.length;
-                total += rows.length;
-                html += buildSectionHeaderHTML(sec, rows.length);
-
-                // Minimal 7 baris; bila sudah terisi semua (hari ini) muncul 1 baris input tambahan
-                const lastSlot = Math.max(SLOTS_PER_SECTION, rows.length + (isToday ? 1 : 0));
-                for (let n = 1; n <= lastSlot; n++) {
-                    if (n <= rows.length) html += buildExistingRowHTML(rows[n - 1], n, false);
-                    else if (isToday && n === rows.length + 1) html += buildNewRowHTML(sec.jenis, n);
-                    else html += buildPlaceholderRowHTML(n);
-                }
-            });
-
-            // Data lama yang belum punya jenis
-            const legacy = getLegacyRows();
-            if (legacy.length > 0) {
-                total += legacy.length;
-                html += `
-                    <tr class="section-row"><td colspan="11" class="bg-amber-100 text-amber-800 px-3 py-2 text-xs font-extrabold tracking-wider">
-                        DATA LAMA TANPA JENIS (${legacy.length}) — pilih tujuan: → BUKA atau → TUTUP di kolom Aksi
-                    </td></tr>`;
-                legacy.forEach((item, i) => { html += buildExistingRowHTML(item, i + 1, true); });
+            for (let n = 1; n <= lastSlot; n++) {
+                if (n <= rows.length) html += buildExistingRowHTML(rows[n - 1], n);
+                else if (isToday && n === rows.length + 1) html += buildNewRowHTML(n);
+                else html += buildPlaceholderRowHTML(n);
             }
-
             tbody.innerHTML = html;
 
-            const normal = total <= SLOTS_PER_SECTION * 2;
-            document.getElementById('filteredBadge').textContent =
-                `${total} nomor • BUKA ${counts.BUKA}/${SLOTS_PER_SECTION} • TUTUP ${counts.TUTUP}/${SLOTS_PER_SECTION}` + (normal ? '' : ' • melebihi 14');
+            document.getElementById('filteredBadge').textContent = rows.length > SLOTS_PER_DAY
+                ? `${rows.length} nomor • melebihi ${SLOTS_PER_DAY}`
+                : `${rows.length} / ${SLOTS_PER_DAY} nomor`;
 
             updateStatistics();
             lucide.createIcons();
-        }
-
-        // Pindahkan data lama (tanpa jenis) ke BUKA / TUTUP
-        async function assignJenis(id, jenis) {
-            if (isSaving) return;
-            const rec = wartaList.find(x => x.id === id);
-            if (!rec) return;
-            isSaving = true;
-            try {
-                const saved = await Store.update(id, {
-                    jenis, mulaiJam: rec.mulaiJam, diisyaratkanKe: rec.diisyaratkanKe, disambutDari: rec.disambutDari,
-                    asalDari: rec.asalDari, nomor: rec.nomor, macam: rec.macam, kolaseJam: rec.kolaseJam,
-                    oleh: rec.oleh, keterangan: rec.keterangan
-                });
-                const i = wartaList.findIndex(x => x.id === id);
-                if (i !== -1) wartaList[i] = normalizeRecord(saved);
-                cacheList();
-                renderTable();
-                showToast(`Nomor ${saved.nomor} dipindahkan ke ${jenis}.`);
-            } catch (error) {
-                console.error(error);
-                showToast('Gagal memindahkan: ' + error.message, 'error');
-            } finally {
-                isSaving = false;
-            }
         }
 
         // Render tombol di kolom Aksi untuk baris data yang sudah ada
@@ -947,34 +868,28 @@
         // Handler saat user mengetik/mengubah nilai di Baris Baru
         function onNewRowInput(el) {
             const field = el.dataset.field;
-            const jenis = el.closest('tr').dataset.jenis;
-            const draft = newRowDrafts[jenis];
-            draft[field] = el.value;
+            newRowDraft[field] = el.value;
             el.classList.remove('input-error');
 
             if (field === 'macam') {
                 el.className = `cell-input ${getMacamSelectClass(el.value)}`;
             }
 
-            const hasAnyInput = Object.values(draft).some(v => String(v || '').trim() !== '');
-            if (hasAnyInput !== newRowDirty[jenis]) {
-                newRowDirty[jenis] = hasAnyInput;
-                const actionCell = document.getElementById('newRowAction_' + jenis);
+            const hasAnyInput = Object.values(newRowDraft).some(v => String(v || '').trim() !== '');
+            if (hasAnyInput !== newRowDirty) {
+                newRowDirty = hasAnyInput;
+                const actionCell = document.getElementById('newRowAction');
                 if (actionCell) {
-                    actionCell.innerHTML = newRowActionHTML(jenis, hasAnyInput);
+                    actionCell.innerHTML = newRowActionHTML(hasAnyInput);
                     lucide.createIcons();
                 }
             }
         }
 
         // Fokus ke baris input berikutnya (tombol "Isi Baris Berikutnya")
-        function focusNewRow(jenis) {
+        function focusNewRow() {
             if (viewDate !== getTodayISO()) goToday();
-            if (!jenis) {
-                const nb = getDayRows('BUKA').length, nt = getDayRows('TUTUP').length;
-                jenis = nb < SLOTS_PER_SECTION ? 'BUKA' : (nt < SLOTS_PER_SECTION ? 'TUTUP' : (nb <= nt ? 'BUKA' : 'TUTUP'));
-            }
-            const row = document.getElementById('newRow_' + jenis);
+            const row = document.getElementById('newRow');
             if (row) {
                 if (row.scrollIntoView) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 const nomorInput = row.querySelector('[data-field="nomor"]');
@@ -983,9 +898,9 @@
         }
 
         // Bersihkan draft baris baru
-        function clearNewRow(jenis) {
-            newRowDrafts[jenis] = createEmptyNewRowDraft();
-            newRowDirty[jenis] = false;
+        function clearNewRow() {
+            newRowDraft = createEmptyNewRowDraft();
+            newRowDirty = false;
             renderTable();
         }
 
@@ -1057,10 +972,10 @@
             return true;
         }
 
-        // Simpan Baris Baru ke Google Sheets (jenis = BUKA / TUTUP sesuai bagian tabel)
-        async function saveNewRow(jenis) {
+        // Simpan Baris Baru ke Google Sheets
+        async function saveNewRow() {
             if (isSaving) return;
-            const rowEl = document.getElementById('newRow_' + jenis);
+            const rowEl = document.getElementById('newRow');
             if (!rowEl) return;
 
             // Baca nilai terkini langsung dari DOM (semua huruf besar)
@@ -1076,7 +991,6 @@
 
             // Tanggal tidak dikirim: ditentukan otomatis oleh server (tanggal real-time)
             const payload = {
-                jenis,
                 mulaiJam: currentData.mulaiJam || '',
                 diisyaratkanKe: currentData.diisyaratkanKe || '',
                 disambutDari: currentData.disambutDari || '',
@@ -1095,8 +1009,8 @@
                 wartaList.unshift(normalizeRecord(saved));
                 cacheList();
 
-                newRowDrafts[jenis] = createEmptyNewRowDraft();
-                newRowDirty[jenis] = false;
+                newRowDraft = createEmptyNewRowDraft();
+                newRowDirty = false;
 
                 // Bila tanggal server berbeda dari yang ditampilkan, pindah ke lembar kerja tanggal tersebut
                 if (saved.tanggal && saved.tanggal !== viewDate) {
@@ -1106,11 +1020,11 @@
                 }
 
                 renderTable();
-                showToast(`Nomor ${saved.nomor} tersimpan di DINAS ${jenis}.`);
-                focusNewRow(jenis); // langsung siap mengisi nomor berikutnya
+                showToast(`Nomor ${saved.nomor} berhasil disimpan.`);
+                focusNewRow(); // langsung siap mengisi nomor berikutnya
             } catch (error) {
                 console.error(error);
-                setRowBusy(document.getElementById('newRow_' + jenis), false);
+                setRowBusy(document.getElementById('newRow'), false);
                 showToast('Gagal menyimpan: ' + error.message, 'error');
             } finally {
                 isSaving = false;
@@ -1194,7 +1108,7 @@
             // wartaList sudah berurutan terbaru di atas, jadi yang pertama cocok = nomor terakhir.
             function fillLastNumber(target, numberId, infoId) {
                 const re = new RegExp('(^|[^A-Z0-9])' + target + '([^A-Z0-9]|$)');
-                const last = wartaList.find(item => item.jenis === 'TUTUP' && re.test(String(item.diisyaratkanKe || '').toUpperCase()));
+                const last = wartaList.find(item => re.test(String(item.diisyaratkanKe || '').toUpperCase()));
                 const numEl = document.getElementById(numberId);
                 const infoEl = document.getElementById(infoId);
                 if (!last) {
@@ -1203,7 +1117,7 @@
                     return;
                 }
                 numEl.textContent = last.nomor || '-';
-                const parts = [`Nomor tutup terakhir ke ${target}`];
+                const parts = [`Nomor terakhir ke ${target}`];
                 if (last.tanggal) parts.push(formatDateDisplay(last.tanggal));
                 if (last.kolaseJam) parts.push(`pukul ${last.kolaseJam}`);
                 if (last.oleh) parts.push(`oleh ${last.oleh}`);
@@ -1253,9 +1167,7 @@
 
         // Ekspor lembar kerja hari yang ditampilkan ke CSV (Kompatibel dengan Microsoft Excel)
         function exportToCSV() {
-            const ordered = [];
-            SECTIONS.forEach(sec => getDayRows(sec.jenis).forEach((item, i) => ordered.push({ item, no: i + 1 })));
-            getLegacyRows().forEach((item, i) => ordered.push({ item, no: i + 1 }));
+            const ordered = getDayRows().map((item, i) => ({ item, no: i + 1 }));
 
             if (ordered.length === 0) {
                 showToast('Tidak ada data pada tanggal ini untuk diekspor.', 'error');
@@ -1263,13 +1175,12 @@
             }
 
             const headers = [
-                'Tanggal', 'Jenis Dinas', 'No', 'Mulai Memanggil Jam', 'Diisyaratkan Ke', 'Disambut Dari',
+                'Tanggal', 'No', 'Mulai Memanggil Jam', 'Diisyaratkan Ke', 'Disambut Dari',
                 'Telegram Asal Dari', 'Nomor', 'Macam', 'Kolase Jam', 'Oleh', 'Keterangan'
             ];
 
             const rows = ordered.map(({ item, no }) => [
                 formatDateDisplay(item.tanggal),
-                item.jenis,
                 no,
                 item.mulaiJam,
                 item.diisyaratkanKe,
